@@ -1,4 +1,4 @@
-import type { Command, Stance } from "@/shared/world";
+import type { Command, LockerSide, Stance } from "@/shared/world";
 
 const commands: Record<string, Command> = {
   arrowup: { type: "move", direction: "north" },
@@ -13,6 +13,8 @@ const commands: Record<string, Command> = {
   ".": { type: "wait" }
 };
 
+const doorKeys: Record<string, LockerSide> = { q: "north", e: "south" };
+
 const modes: Record<string, Stance> = { "1": "crouch", "2": "walk", "3": "dash" };
 
 export function keyboardIntent(event: KeyboardEvent) {
@@ -20,5 +22,7 @@ export function keyboardIntent(event: KeyboardEvent) {
   if (event.target instanceof HTMLElement && event.target.closest("input, textarea, select, [contenteditable]")) return null;
   if (event.key === " " && event.target instanceof HTMLElement && event.target.closest("button")) return null;
   const key = event.key.toLowerCase();
-  return { command: commands[key], stance: modes[key] };
+  const door = doorKeys[key];
+  const command: Command | undefined = door ? { type: "toggleDoor", side: door } : commands[key];
+  return { command, stance: modes[key] };
 }

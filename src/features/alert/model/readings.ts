@@ -1,5 +1,6 @@
 import { cellKey, type Cell, type Direction } from "@/shared/grid";
 import type { Footstep, GuardPerception, Level } from "@/shared/world";
+import { isLockerCell, type LockerState } from "@/features/locker";
 import { canSee } from "../lib/vision";
 import { soundField } from "../lib/sound";
 
@@ -9,12 +10,24 @@ interface Sensor {
   readonly facing: Direction;
 }
 
-export function measure(level: Level, sensors: readonly Sensor[], trace: readonly Cell[],
-  footsteps: readonly Footstep[], previous: readonly GuardPerception[], sightGain: number): GuardPerception[] {
-  const sounds = footsteps.map((step) => ({ step, field: soundField(level, step) }));
+export function measure(
+  level: Level,
+  sensors: readonly Sensor[],
+  trace: readonly Cell[],
+  footsteps: readonly Footstep[],
+  previous: readonly GuardPerception[],
+  sightGain: number,
+  locker: LockerState,
+  hidden: boolean
+): GuardPerception[] {
+  const sounds = footsteps.map((step) => ({ step, field: soundField(level, step, locker) }));
   return sensors.map((sensor) => {
     let visible: Cell | undefined;
-    for (const cell of trace) if (canSee(level, sensor.cell, sensor.facing, cell)) visible = cell;
+    for (const cell of trace) {
+      // 柜内的隐藏玩家不可见；离开瞬间（已离开柜体）按普通格判定。
+      const cellHidden = hidden && isLockerCell(level, cell);
+      if (canSee(level, sensor.cell, sensor.facing, cell, cellHidden)) visible = cell;
+    }
 
     let heard = 0;
     let soundCell: Cell | undefined;
@@ -41,6 +54,8 @@ export function visibleCells(level: Level, sensors: readonly Sensor[]) {
   const visible = new Set<string>();
   level.tiles.forEach((_, index) => {
     const cell = { x: index % level.columns, y: Math.floor(index / level.columns) };
+    // 柜内过渡格始终不显示为可视野（玩家在柜内时不可被发现）。
+    if (isLockerCell(level, cell)) return;
     if (sensors.some((sensor) => canSee(level, sensor.cell, sensor.facing, cell))) visible.add(cellKey(cell));
   });
   return visible;
